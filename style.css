@@ -322,52 +322,10 @@ h1.compact {
 .flight-controls {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 50px;
+  justify-content: center;
+  min-height: 42px;
   padding: 5px 10px;
   gap: 10px;
-}
-.inventory {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-.inventory button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid #4b4165;
-  border-radius: 4px;
-  min-height: 38px;
-  background: #211c34;
-  color: var(--white);
-  padding: 0 8px;
-  font-size: 11px;
-}
-.inventory button:disabled {
-  opacity: 0.67;
-  cursor: default;
-}
-.inventory button[data-ready="true"]:hover,
-.inventory button[data-active="true"] {
-  border-color: var(--power-color);
-}
-.inventory button[data-active="true"] {
-  opacity: 1;
-}
-.power-icon {
-  color: var(--power-color);
-  font-size: 17px;
-  line-height: 1;
-}
-[data-power="life"] { --power-color: #fa77c1; }
-[data-power="boost"] { --power-color: #ffbe78; }
-[data-power="shield"] { --power-color: #80deff; }
-.power-count {
-  color: var(--power-color);
-  min-width: 1ch;
-  white-space: nowrap;
 }
 .key-legend,
 .utilities {
@@ -521,14 +479,6 @@ dialog p {
     padding: 4px 5px;
     min-height: 0;
   }
-  .inventory {
-    flex: 1 0 100%;
-  }
-  .inventory button {
-    min-height: 40px;
-    gap: 5px;
-    padding-inline: 3px;
-  }
   .key-legend,
   .utilities {
     gap: 5px;
@@ -541,16 +491,15 @@ dialog p {
   }
 }
 @media (pointer: coarse) {
-  .key-legend,
-  .inventory kbd {
+  .key-legend {
     display: none;
   }
   .touch-legend {
     display: block;
     margin: 14px 0 0;
   }
-  .inventory {
-    flex: 1;
+  .flight-controls {
+    display: none;
   }
 }
 @media (display-mode: standalone) {

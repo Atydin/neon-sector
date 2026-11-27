@@ -6,7 +6,7 @@ Een Nederlandstalige retro 2D-ruimteschieter voor desktop en mobiel.
 
 - Beweeg met de pijltjes of A en D. Houd spatie ingedrukt om te vuren. Pauzeer met Esc.
 - Op een aanraakscherm sleep je je schip om tegelijk te sturen en te vuren.
-- Versla vijanden voor power-ups (leven, booster, schild). Bewaar ze en zet ze in met de knoppen of toetsen 1, 2 en 3. Latere golven geven meer drops.
+- Versla vijanden voor zeldzame power-ups (leven, booster, schild, tijdremmer). Ze activeren meteen bij oppakken.
 - Installeer het spel via het browsermenu. Na het eerste succesvolle online bezoek kan het ook offline starten. De hoogste score blijft op je toestel staan.
 
 ## Lokaal draaien
