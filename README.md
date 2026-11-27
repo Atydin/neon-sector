@@ -8,6 +8,8 @@ Een Nederlandstalige retro 2D-ruimteschieter voor desktop en mobiel.
 - Op een aanraakscherm sleep je je schip om tegelijk te sturen en te vuren.
 - Versla vijanden voor zeldzame power-ups (leven, booster, schild, tijdremmer). Ze activeren meteen bij oppakken.
 - Latere golven brengen zwaardere tanks en snelle jagers met meer levens en agressiever vuur.
+- Kies eenmalig een nickname; scores gaan naar de ranglijst op dit toestel (IndexedDB via idb-keyval) en worden bijgewerkt als je jezelf verbetert.
+- Op iPhone en Samsung houdt de layout rekening met statusbalk/safe-area, ook als geïnstalleerde PWA.
 - Installeer het spel via het browsermenu. Na het eerste succesvolle online bezoek kan het ook offline starten. De hoogste score blijft op je toestel staan.
 
 ## Lokaal draaien

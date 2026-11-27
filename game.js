@@ -13,6 +13,16 @@
   const sound = byId("sound");
   const install = byId("install");
   const notice = byId("notice");
+  const nickForm = byId("nick-form");
+  const nickInput = byId("nick-input");
+  const nickSave = byId("nick-save");
+  const nickEdit = byId("nick-edit");
+  const playLabel = byId("play-label");
+  const pilot = byId("pilot");
+  const pilotName = byId("pilot-name");
+  const boardList = byId("board");
+  const boardEmpty = byId("board-empty");
+  const boardPanel = document.querySelector(".board-panel");
   const height = 500;
   const shipY = height - 43;
   const colors = ["#71ffcc", "#fa77c1", "#a590ff", "#ffbe78", "#ff5e6c", "#ffe566"];
@@ -50,10 +60,35 @@
     try { localStorage.setItem(key, value); } catch { /* Storage is optional. */ }
   }
 
+  const db = () => window.idbKeyval || null;
+
+  async function loadValue(key, fallback) {
+    try {
+      const api = db();
+      if (api) {
+        const value = await api.get(key);
+        if (value !== undefined) return value;
+      }
+    } catch { /* IndexedDB is optional. */ }
+    const raw = stored(key);
+    if (raw == null) return fallback;
+    try { return JSON.parse(raw); } catch { return raw; }
+  }
+
+  async function saveValue(key, value) {
+    try {
+      const api = db();
+      if (api) await api.set(key, value);
+    } catch { /* IndexedDB is optional. */ }
+    save(key, typeof value === "string" ? value : JSON.stringify(value));
+  }
+
   let width = 980;
   let state = "menu";
   let score = 0;
   let best = Math.max(0, Number(stored("neon-best")) || 0);
+  let nickname = "";
+  let board = [];
   let lives = 3;
   let wave = 1;
   let playerX = width / 2;
@@ -219,6 +254,79 @@
     dragId = null;
   }
 
+  function normalizeNick(value) {
+    return String(value || "").replace(/\s+/g, " ").trim().slice(0, 12);
+  }
+
+  function syncPilotUI(mode = "ready") {
+    const editing = mode === "edit" || !nickname;
+    nickForm.hidden = !editing;
+    play.hidden = editing;
+    pilot.hidden = editing || !nickname;
+    nickEdit.hidden = !nickname || state === "paused";
+    boardPanel.hidden = state === "paused";
+    if (nickname) pilotName.textContent = nickname;
+    if (editing) {
+      nickInput.value = nickname;
+      nickSave.innerHTML = nickname
+        ? "<span aria-hidden=\"true\">✦</span> Opslaan"
+        : "<span aria-hidden=\"true\">✦</span> Opslaan en starten";
+    }
+  }
+
+  function renderBoard() {
+    const rows = board.slice(0, 10);
+    boardList.replaceChildren();
+    boardEmpty.hidden = rows.length > 0;
+    rows.forEach((entry, index) => {
+      const item = document.createElement("li");
+      if (nickname && entry.name.toLowerCase() === nickname.toLowerCase()) item.className = "me";
+      item.innerHTML = "<span class=\"rank\">" + String(index + 1).padStart(2, "0") +
+        "</span><span class=\"name\"></span><span class=\"score\"></span>";
+      item.querySelector(".name").textContent = entry.name;
+      item.querySelector(".score").textContent = String(entry.score).padStart(6, "0");
+      boardList.appendChild(item);
+    });
+  }
+
+  async function persistNick(value) {
+    nickname = normalizeNick(value);
+    if (nickname.length < 2) return false;
+    await saveValue("neon-nick", nickname);
+    syncPilotUI("ready");
+    renderBoard();
+    return true;
+  }
+
+  async function submitScore(points, waveReached) {
+    if (!nickname || points <= 0) {
+      renderBoard();
+      return null;
+    }
+    const list = board.slice();
+    const key = nickname.toLowerCase();
+    const existing = list.find(entry => entry.name.toLowerCase() === key);
+    let improved = false;
+    if (existing) {
+      if (points > existing.score) {
+        existing.score = points;
+        existing.wave = waveReached;
+        existing.at = Date.now();
+        existing.name = nickname;
+        improved = true;
+      }
+    } else {
+      list.push({ name: nickname, score: points, wave: waveReached, at: Date.now() });
+      improved = true;
+    }
+    list.sort((a, b) => b.score - a.score || a.at - b.at);
+    board = list.slice(0, 10);
+    await saveValue("neon-board", board);
+    renderBoard();
+    const rank = board.findIndex(entry => entry.name.toLowerCase() === key) + 1;
+    return { rank: rank || null, improved };
+  }
+
   function setState(next) {
     state = next;
     overlay.hidden = next === "playing";
@@ -233,9 +341,29 @@
       notice.textContent = "";
       byId("eyebrow").textContent = next === "paused" ? "MISSIE GESTOPT" : "MISSIE AFGELOPEN";
       title.textContent = next === "paused" ? "PAUZE" : "GAME OVER";
-      byId("intro").textContent = next === "paused" ? "Klaar om verder te gaan?" : "Score " + score + " · Golf " + wave;
-      byId("play-label").textContent = next === "paused" ? "Verder spelen" : "Speel opnieuw";
-      play.focus({ preventScroll: true });
+      playLabel.textContent = next === "paused" ? "Verder spelen" : "Speel opnieuw";
+      if (next === "paused") {
+        byId("intro").textContent = "Klaar om verder te gaan?";
+        syncPilotUI("ready");
+        play.focus({ preventScroll: true });
+      } else {
+        submitScore(score, wave).then(result => {
+          const rankText = result && result.rank ? " · #" + result.rank + " op de ranglijst" : "";
+          const better = result && result.improved ? " · nieuw record voor " + nickname : "";
+          byId("intro").textContent = "Score " + score + " · Golf " + wave + rankText + better;
+          syncPilotUI("ready");
+          play.focus({ preventScroll: true });
+        });
+      }
+    } else if (next === "menu") {
+      byId("eyebrow").textContent = "RUIMTESCHIETER";
+      title.innerHTML = "NEON <em>SECTOR</em>";
+      byId("intro").textContent = "Overleef de aanvalsgolven en pak power-ups die meteen activeren.";
+      playLabel.textContent = "Start missie";
+      syncPilotUI(nickname ? "ready" : "edit");
+      renderBoard();
+    } else {
+      syncPilotUI("ready");
     }
   }
 
@@ -607,6 +735,7 @@
   const keyControls = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "fire" };
   window.addEventListener("keydown", event => {
     if (byId("install-dialog").open || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target === nickInput || (event.target && event.target.closest && event.target.closest(".nick-form"))) return;
     if (event.code === "Escape") {
       event.preventDefault();
       if (!event.repeat) togglePause();
@@ -646,8 +775,32 @@
 
   play.addEventListener("click", () => {
     unlockAudio();
+    if (!nickname) {
+      syncPilotUI("edit");
+      nickInput.focus();
+      return;
+    }
     if (state === "paused") togglePause();
     else start();
+  });
+  nickForm.addEventListener("submit", event => {
+    event.preventDefault();
+    unlockAudio();
+    persistNick(nickInput.value).then(ok => {
+      if (!ok) {
+        nickInput.setCustomValidity("Minimaal 2 tekens");
+        nickInput.reportValidity();
+        nickInput.setCustomValidity("");
+        return;
+      }
+      if (state === "paused") togglePause();
+      else if (state === "menu" || state === "over") start();
+      else syncPilotUI("ready");
+    });
+  });
+  nickEdit.addEventListener("click", () => {
+    syncPilotUI("edit");
+    nickInput.focus();
   });
   pause.addEventListener("click", togglePause);
   sound.addEventListener("click", () => {
@@ -696,4 +849,16 @@
   resize();
   new ResizeObserver(resize).observe(arena);
   requestAnimationFrame(frame);
+
+  loadValue("neon-nick", "").then(async value => {
+    nickname = normalizeNick(typeof value === "string" ? value : "");
+    const savedBoard = await loadValue("neon-board", []);
+    board = Array.isArray(savedBoard) ? savedBoard : [];
+    if (!best) {
+      const personal = board.find(entry => entry.name.toLowerCase() === nickname.toLowerCase());
+      if (personal) best = personal.score;
+    }
+    hud();
+    setState("menu");
+  });
 })();

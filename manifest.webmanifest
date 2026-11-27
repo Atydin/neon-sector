@@ -7,8 +7,11 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "fullscreen", "minimal-ui", "browser"],
+  "orientation": "any",
   "background_color": "#0b0d19",
   "theme_color": "#0b0d19",
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "./assets/icon-192.png",
