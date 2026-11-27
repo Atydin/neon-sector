@@ -15,7 +15,7 @@
   const notice = byId("notice");
   const height = 500;
   const shipY = height - 43;
-  const colors = ["#71ffcc", "#fa77c1", "#a590ff", "#ffbe78"];
+  const colors = ["#71ffcc", "#fa77c1", "#a590ff", "#ffbe78", "#ff5e6c", "#ffe566"];
   const powerMeta = {
     life: { label: "LEVEN +1", color: "#fa77c1", glyph: "♥" },
     boost: { label: "BOOSTER", color: "#ffbe78", glyph: "ϟ" },
@@ -30,7 +30,16 @@
   const drones = [
     ["  p     p  ", "   p   p   ", "  ppppppp  ", " pppwppwpp ", "ppppppppppp", "p ppppppp p", "p p     p p", "   pp pp   "],
     ["    ppp    ", "  ppppppp  ", " ppwpppwpp ", "ppppppppppp", " ppppppppp ", "p  ppppp  p", "pp       pp"],
-    ["  p     p  ", " pp ppp pp ", "ppppppppppp", "ppwpppppwpp", "ppppppppppp", "   ppppp   ", "    p p    "]
+    ["  p     p  ", " pp ppp pp ", "ppppppppppp", "ppwpppppwpp", "ppppppppppp", "   ppppp   ", "    p p    "],
+    [" p       p ", "  ppppppp  ", " pppwppwppp", "ppppppppppp", "pppwpppwppp", " ppppppppp ", "p  p   p  p", "pp       pp"],
+    ["    p p    ", "   ppppp   ", "  ppwpwpp  ", " ppppppppp ", "ppppppppppp", " p ppppp p ", "p   p p   p", "  p     p  "]
+  ];
+  const enemyKinds = [
+    { hp: 1, score: 100, scale: 3, color: colors[1], aim: .55, dual: false, speed: 1, radius: 19 },
+    { hp: 1, score: 150, scale: 3, color: colors[2], aim: .6, dual: false, speed: 1.05, radius: 19 },
+    { hp: 2, score: 200, scale: 3, color: colors[3], aim: .7, dual: false, speed: 1, radius: 20 },
+    { hp: 4, score: 400, scale: 4, color: colors[4], aim: .35, dual: true, speed: .72, radius: 24 },
+    { hp: 3, score: 320, scale: 3, color: colors[5], aim: 1.05, dual: false, speed: 1.35, radius: 18 }
   ];
 
   function stored(key) {
@@ -230,22 +239,38 @@
     }
   }
 
+  function pickEnemyType(row, column, rows, columns) {
+    const basic = (row + Math.floor((wave - 1) / 2)) % 3;
+    if (wave < 3) return basic;
+    if (wave >= 5 && row === 0 && column === Math.floor((columns - 1) / 2)) return 3;
+    if (wave >= 7 && row === 0 && (column === 1 || column === columns - 2)) return 3;
+    const roll = ((wave * 17 + row * 13 + column * 7) % 100) / 100;
+    const elite = Math.min(.5, (wave - 2) * .07);
+    if (wave >= 4 && row === 0 && roll < elite * .55) return 4;
+    if (wave >= 3 && row < Math.max(1, rows - 1) && roll < elite) return roll < elite * .4 ? 4 : 3;
+    if (wave >= 6 && row === rows - 1 && roll > .82) return 4;
+    return basic;
+  }
+
   function beginWave() {
     waveTime = 0;
     waveDelay = .75;
-    enemyCooldown = 1.35;
+    enemyCooldown = Math.max(.55, 1.35 - wave * .04);
     nextWave = 0;
     notice.textContent = "GOLF " + String(wave).padStart(2, "0");
-    const rows = Math.min(4, 2 + Math.floor((wave - 1) / 2));
-    const columns = Math.min(8, 5 + wave);
+    const rows = Math.min(5, 2 + Math.floor((wave - 1) / 2));
+    const columns = Math.min(9, 5 + Math.floor(wave * .85));
     enemies = [];
     for (let row = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
-        const type = (row + Math.floor((wave - 1) / 2)) % drones.length;
+        const type = pickEnemyType(row, column, rows, columns);
+        const kind = enemyKinds[type];
         enemies.push({
           x: 0, y: -30, origin: (column + .5) / columns,
           spawn: row * .44 + column * .06,
-          type, hp: type === 2 ? 2 : 1
+          type, hp: kind.hp, maxHp: kind.hp,
+          score: kind.score, scale: kind.scale, color: kind.color,
+          aim: kind.aim, dual: kind.dual, speed: kind.speed, radius: kind.radius
         });
       }
     }
@@ -421,33 +446,34 @@
     const tempo = slowTime > 0 ? .52 : 1;
     waveTime += dt * tempo;
     enemyCooldown -= dt * tempo;
-    const descent = Math.min(77, 26 + (wave - 1) * 4);
-    const sway = Math.min(width * .07, 42);
+    const descent = Math.min(84, 26 + (wave - 1) * 4.4);
+    const sway = Math.min(width * .08, 48);
     for (const enemy of enemies) {
       const age = waveTime - enemy.spawn;
       if (age < 0) continue;
-      enemy.y = -19 + age * descent + Math.sin(age * 2 + enemy.origin * 6) * Math.min(12, age * 5);
-      enemy.x = width * (.065 + .87 * enemy.origin) + Math.sin(age * 2 + enemy.origin * 5) * sway;
-      enemy.x = Math.max(19, Math.min(width - 19, enemy.x));
+      const wobble = enemy.type === 4 ? 3.1 : enemy.type === 3 ? 1.2 : 2;
+      enemy.y = -19 + age * descent * enemy.speed + Math.sin(age * wobble + enemy.origin * 6) * Math.min(14, age * 5);
+      enemy.x = width * (.065 + .87 * enemy.origin) + Math.sin(age * (enemy.type === 4 ? 3.4 : 2) + enemy.origin * 5) * sway * (enemy.type === 4 ? 1.35 : 1);
+      enemy.x = Math.max(22, Math.min(width - 22, enemy.x));
       for (const shot of shots) {
-        if (shot.hit || !near(shot.x, shot.y, enemy.x, enemy.y, 19)) continue;
+        if (shot.hit || !near(shot.x, shot.y, enemy.x, enemy.y, enemy.radius)) continue;
         shot.hit = true;
         enemy.hp--;
         if (enemy.hp <= 0) {
-          score += 100 + enemy.type * 50;
+          score += enemy.score;
           if (score > best) {
             best = score;
             save("neon-best", best);
           }
           hud();
-          burst(enemy.x, enemy.y, colors[enemy.type + 1], 16);
-          beep(240, 80, .13, .047, "triangle");
+          burst(enemy.x, enemy.y, enemy.color, enemy.type >= 3 ? 24 : 16);
+          beep(enemy.type >= 3 ? 180 : 240, 80, .13, .047, "triangle");
           maybeDrop(enemy.x, enemy.y);
           break;
         }
-        burst(shot.x, shot.y, colors[3], 5);
+        burst(shot.x, shot.y, enemy.color, 5);
       }
-      if (enemy.hp > 0 && (enemy.y > height + 12 || near(enemy.x, enemy.y, playerX, shipY, 22))) {
+      if (enemy.hp > 0 && (enemy.y > height + 12 || near(enemy.x, enemy.y, playerX, shipY, enemy.radius + 3))) {
         enemy.hp = 0;
         damage();
         if (state !== "playing") return;
@@ -457,14 +483,22 @@
 
     const shooters = enemies.filter(enemy => enemy.y > 25 && enemy.y < shipY - 50);
     if (enemyCooldown <= 0 && shooters.length) {
-      const shooter = shooters[Math.floor(Math.random() * shooters.length)];
-      bolts.push({ x: shooter.x, y: shooter.y + 12, dx: Math.max(-90, Math.min(90, (playerX - shooter.x) * .55)) });
-      enemyCooldown = Math.max(.35, 1.15 - wave * .085);
+      const elites = shooters.filter(enemy => enemy.type >= 3);
+      const pool = elites.length && Math.random() < .55 ? elites : shooters;
+      const shooter = pool[Math.floor(Math.random() * pool.length)];
+      const aim = Math.max(-120, Math.min(120, (playerX - shooter.x) * shooter.aim));
+      if (shooter.dual) {
+        bolts.push({ x: shooter.x - 8, y: shooter.y + 14, dx: aim - 35, heavy: true });
+        bolts.push({ x: shooter.x + 8, y: shooter.y + 14, dx: aim + 35, heavy: true });
+      } else {
+        bolts.push({ x: shooter.x, y: shooter.y + 12, dx: aim, heavy: shooter.type >= 4 });
+      }
+      enemyCooldown = Math.max(.28, 1.12 - wave * .08 - (shooter.type >= 3 ? .08 : 0));
     }
     for (const bolt of bolts) {
       bolt.x += bolt.dx * dt * tempo;
-      bolt.y += Math.min(270, 150 + wave * 10) * dt * tempo;
-      if (near(bolt.x, bolt.y, playerX, shipY, 13)) {
+      bolt.y += Math.min(300, (bolt.heavy ? 175 : 150) + wave * 11) * dt * tempo;
+      if (near(bolt.x, bolt.y, playerX, shipY, bolt.heavy ? 15 : 13)) {
         bolt.hit = true;
         damage();
         if (state !== "playing") return;
@@ -499,15 +533,25 @@
     ctx.drawImage(background, 0, 0);
     if (state === "menu") {
       sprite(drones[0], width * .14, 111, 3, colors[1]);
-      sprite(drones[1], width * .82, 102, 3, colors[2]);
-      sprite(drones[2], width * .91, 146, 3, colors[3]);
-      if (width > 620) sprite(drones[1], width * .23, 151, 2, colors[2]);
+      sprite(drones[3], width * .82, 98, 4, colors[4]);
+      sprite(drones[4], width * .91, 146, 3, colors[5]);
+      if (width > 620) sprite(drones[2], width * .23, 151, 3, colors[3]);
       sprite(ship, width * .5, height - 41, 3, colors[1]);
       return;
     }
 
     for (const enemy of enemies) {
-      if (enemy.y > -16) sprite(drones[enemy.type], enemy.x, enemy.y, 3, colors[enemy.type + 1]);
+      if (enemy.y <= -16) continue;
+      sprite(drones[enemy.type], enemy.x, enemy.y, enemy.scale, enemy.color);
+      if (enemy.maxHp > 1 && enemy.hp < enemy.maxHp) {
+        const widthBar = 18 + enemy.maxHp * 3;
+        const left = Math.round(enemy.x - widthBar / 2);
+        const top = Math.round(enemy.y - enemy.scale * 7);
+        ctx.fillStyle = "#1a1730";
+        ctx.fillRect(left, top, widthBar, 3);
+        ctx.fillStyle = enemy.color;
+        ctx.fillRect(left, top, Math.round(widthBar * enemy.hp / enemy.maxHp), 3);
+      }
     }
     for (const pickup of pickups) drawPickup(pickup);
     for (const shot of shots) {
@@ -519,8 +563,8 @@
     }
     for (const bolt of bolts) {
       if (bolt.hit) continue;
-      ctx.fillStyle = colors[1];
-      ctx.fillRect(Math.round(bolt.x - 2), Math.round(bolt.y - 5), 4, 10);
+      ctx.fillStyle = bolt.heavy ? colors[4] : colors[1];
+      ctx.fillRect(Math.round(bolt.x - (bolt.heavy ? 3 : 2)), Math.round(bolt.y - 5), bolt.heavy ? 6 : 4, bolt.heavy ? 12 : 10);
     }
     for (const particle of particles) {
       ctx.globalAlpha = Math.min(1, particle.ttl * 3);
