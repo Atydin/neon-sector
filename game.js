@@ -108,7 +108,7 @@
   let particles = [];
   let pickups = [];
   let lastFrame = 0;
-  let muted = stored("neon-sound") !== "on";
+  let muted = stored("neon-sound") === "off";
   let audio;
   const keys = new Set();
   const pointers = new Map();
@@ -228,24 +228,31 @@
   }
 
   function unlockAudio() {
-    if (muted || !window.AudioContext) return;
+    if (muted || !window.AudioContext) return Promise.resolve();
     audio ??= new AudioContext();
-    if (audio.state === "suspended") audio.resume().catch(() => {});
+    if (audio.state === "suspended") return audio.resume().catch(() => {});
+    return Promise.resolve();
   }
 
   function beep(from, to, duration, volume, type = "square") {
-    if (muted || !audio || audio.state !== "running") return;
-    const oscillator = audio.createOscillator();
-    const gain = audio.createGain();
-    const now = audio.currentTime;
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(from, now);
-    oscillator.frequency.exponentialRampToValueAtTime(to, now + duration);
-    gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(.001, now + duration);
-    oscillator.connect(gain).connect(audio.destination);
-    oscillator.start(now);
-    oscillator.stop(now + duration);
+    if (muted || !window.AudioContext) return;
+    audio ??= new AudioContext();
+    const tone = () => {
+      if (muted || !audio || audio.state !== "running") return;
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      const now = audio.currentTime;
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(from, now);
+      oscillator.frequency.exponentialRampToValueAtTime(to, now + duration);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+      oscillator.connect(gain).connect(audio.destination);
+      oscillator.start(now);
+      oscillator.stop(now + duration);
+    };
+    if (audio.state === "suspended") audio.resume().then(tone).catch(() => {});
+    else tone();
   }
 
   function clearInput() {
@@ -260,13 +267,14 @@
 
   function syncPilotUI(mode = "ready") {
     const editing = mode === "edit" || !nickname;
-    nickForm.hidden = !editing;
-    play.hidden = editing;
-    pilot.hidden = editing || !nickname;
-    nickEdit.hidden = !nickname || state === "paused";
+    const showNick = editing && (state === "menu" || mode === "edit");
+    nickForm.hidden = !showNick;
+    play.hidden = showNick;
+    pilot.hidden = showNick || !nickname;
+    nickEdit.hidden = !nickname || state !== "menu" || showNick;
     boardPanel.hidden = state === "paused";
     if (nickname) pilotName.textContent = nickname;
-    if (editing) {
+    if (showNick) {
       nickInput.value = nickname;
       nickSave.innerHTML = nickname
         ? "<span aria-hidden=\"true\">✦</span> Opslaan"
@@ -431,9 +439,10 @@
     particles = [];
     pickups = [];
     clearInput();
+    unlockAudio();
     setState("playing");
     beginWave();
-    beep(270, 570, .17, .035, "triangle");
+    beep(270, 570, .17, .04, "triangle");
   }
 
   function togglePause() {
@@ -812,7 +821,7 @@
     });
   });
   nickEdit.addEventListener("click", () => {
-    if (state === "over" || state === "paused") return;
+    if (state !== "menu") return;
     syncPilotUI("edit");
     nickInput.focus();
   });
@@ -820,9 +829,9 @@
   sound.addEventListener("click", () => {
     muted = !muted;
     save("neon-sound", muted ? "off" : "on");
+    try { localStorage.setItem("neon-sound", muted ? "off" : "on"); } catch { /* optional */ }
     updateSoundButton();
-    unlockAudio();
-    beep(470, 610, .12, .05, "triangle");
+    unlockAudio().then(() => beep(470, 610, .12, .06, "triangle"));
   });
 
   let installPrompt;
