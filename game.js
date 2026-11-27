@@ -570,6 +570,13 @@
     }
   }
 
+  document.addEventListener("gesturestart", event => event.preventDefault());
+  document.addEventListener("gesturechange", event => event.preventDefault());
+  document.addEventListener("dblclick", event => event.preventDefault());
+  document.addEventListener("touchmove", event => {
+    if (event.touches.length > 1) event.preventDefault();
+  }, { passive: false });
+
   const keyControls = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "fire" };
   window.addEventListener("keydown", event => {
     if (byId("install-dialog").open || event.altKey || event.ctrlKey || event.metaKey) return;

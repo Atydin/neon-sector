@@ -26,18 +26,36 @@
 }
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
 }
 body {
   margin: 0;
-  min-height: 100svh;
+  position: fixed;
+  inset: 0;
+  width: 100%;
   color: var(--white);
   background:
     radial-gradient(ellipse at 50% -10%, #292046 0%, transparent 60%),
     var(--background);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 button,
 a {
-  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
 }
 button {
   font: inherit;
@@ -51,10 +69,14 @@ a:focus-visible {
 .site {
   max-width: 1720px;
   margin: auto;
-  min-height: 100dvh;
+  height: 100%;
+  max-height: 100%;
   display: grid;
   grid-template-rows: auto 1fr auto;
   padding: 14px 18px 8px;
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
 }
 .masthead {
   display: flex;
@@ -108,13 +130,15 @@ a:focus-visible {
   margin-right: 4px;
 }
 .cabinet {
+  min-height: 0;
   display: grid;
-  grid-template-rows: auto minmax(270px, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   overflow: hidden;
   box-shadow: 0 24px 64px #04051080;
+  touch-action: manipulation;
 }
 .hud {
   display: grid;
