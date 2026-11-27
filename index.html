@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d19">
+  <meta name="description" content="Neon Sector is een speelbare retro 2D-ruimteschieter voor mobiel en desktop.">
+  <title>Neon Sector · 2D Arcade</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./game.js" defer></script>
+</head>
+<body>
+  <div class="site">
+    <header class="masthead">
+      <a class="brand" href="./" aria-label="Neon Sector home">
+        <img src="./assets/icon-192.png" width="42" height="42" alt="">
+        <span><strong>NEON SECTOR</strong><small>2D ARCADE</small></span>
+      </a>
+      <button class="outline install" id="install" type="button"><span aria-hidden="true">↓</span> Installeer app</button>
+    </header>
+
+    <main class="cabinet" aria-label="Neon Sector">
+      <div class="hud">
+        <div><span>SCORE</span><output id="score">000000</output></div>
+        <div><span>RECORD</span><output id="best">000000</output></div>
+        <div><span>GOLF</span><output id="wave">01</output></div>
+        <div><span>LEVENS</span><output id="lives" aria-label="3 levens">♥ ♥ ♥</output></div>
+      </div>
+      <div class="arena" id="arena">
+        <canvas id="game" aria-label="Speelveld met ruimteschip en vijanden"></canvas>
+        <div class="scanlines" aria-hidden="true"></div>
+        <div class="viewfinder" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <section class="overlay" id="overlay" aria-labelledby="title">
+          <div class="overlay-content">
+            <p class="eyebrow" id="eyebrow">RUIMTESCHIETER</p>
+            <h1 id="title">NEON <em>SECTOR</em></h1>
+            <p class="intro" id="intro">Overleef de aanvalsgolven en verbeter je record.</p>
+            <button class="play" id="play" type="button"><span aria-hidden="true">▶</span> <span id="play-label">Start missie</span></button>
+          </div>
+        </section>
+        <p class="wave-notice" id="notice" role="status"></p>
+      </div>
+      <div class="key-controls">
+        <div class="key-legend" aria-label="Toetsenbordbediening">
+          <span><kbd>←</kbd> <kbd>→</kbd> Sturen</span>
+          <span><kbd>SPATIE</kbd> Vuren</span>
+          <span><kbd>ESC</kbd> Pauze</span>
+        </div>
+        <div class="touch-legend">Stuur en vuur met de knoppen.</div>
+        <div class="utilities">
+          <button type="button" class="utility sound" id="sound" aria-label="Geluid aan" aria-pressed="false" title="Geluid aan">
+            <span aria-hidden="true" class="speaker"></span><span class="sound-label">Geluid uit</span>
+          </button>
+          <button type="button" class="utility pause" id="pause" aria-label="Pauze" title="Pauze" disabled><span aria-hidden="true">Ⅱ</span></button>
+        </div>
+      </div>
+      <div class="touch-controls" aria-label="Touchbediening">
+        <button type="button" data-control="left" aria-label="Links">←</button>
+        <button type="button" data-control="right" aria-label="Rechts">→</button>
+        <button type="button" data-control="fire"><span aria-hidden="true">✦</span> Vuren</button>
+      </div>
+    </main>
+    <footer><span>NEON SECTOR</span><span class="offline" id="offline" hidden><i></i> OFFLINE BESCHIKBAAR</span></footer>
+  </div>
+  <dialog id="install-dialog" aria-labelledby="install-title">
+    <form method="dialog"><button class="outline close" aria-label="Sluiten">×</button></form>
+    <h2 id="install-title">Installeer Neon Sector</h2>
+    <p>Open het menu van je browser en kies <strong>App installeren</strong> of <strong>Toevoegen aan startscherm</strong>.</p>
+    <p>Op iPhone en iPad open je dit spel in Safari en kies je <strong>Delen → Zet op beginscherm</strong>.</p>
+  </dialog>
+</body>
+</html>
