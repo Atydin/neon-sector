@@ -258,8 +258,16 @@ canvas {
   );
 }
 .overlay[hidden],
+.nick-form[hidden],
+.play[hidden],
+.pilot[hidden],
+.board-panel[hidden],
+.text-btn[hidden],
+.board-empty[hidden],
+.install[hidden],
+.offline[hidden],
 .wave-notice:empty {
-  display: none;
+  display: none !important;
 }
 .eyebrow {
   margin: 0 0 10px;

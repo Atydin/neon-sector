@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "neon-sector-";
-const CACHE_NAME = CACHE_PREFIX + "v7";
+const CACHE_NAME = CACHE_PREFIX + "v8";
 const SHELL = [
   "./", "./index.html", "./style.css", "./game.js", "./manifest.webmanifest",
   "./vendor/idb-keyval.js",
