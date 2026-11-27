@@ -342,16 +342,26 @@
       byId("eyebrow").textContent = next === "paused" ? "MISSIE GESTOPT" : "MISSIE AFGELOPEN";
       title.textContent = next === "paused" ? "PAUZE" : "GAME OVER";
       playLabel.textContent = next === "paused" ? "Verder spelen" : "Speel opnieuw";
+      nickForm.hidden = true;
+      play.hidden = false;
+      if (nickname) {
+        pilot.hidden = false;
+        pilotName.textContent = nickname;
+      }
+      nickEdit.hidden = true;
+      boardPanel.hidden = next === "paused";
       if (next === "paused") {
         byId("intro").textContent = "Klaar om verder te gaan?";
-        syncPilotUI("ready");
         play.focus({ preventScroll: true });
       } else {
+        byId("intro").textContent = "Score " + score + " · Golf " + wave;
         submitScore(score, wave).then(result => {
           const rankText = result && result.rank ? " · #" + result.rank + " op de ranglijst" : "";
           const better = result && result.improved ? " · nieuw record voor " + nickname : "";
           byId("intro").textContent = "Score " + score + " · Golf " + wave + rankText + better;
-          syncPilotUI("ready");
+          nickForm.hidden = true;
+          play.hidden = false;
+          renderBoard();
           play.focus({ preventScroll: true });
         });
       }
@@ -443,13 +453,13 @@
   }
 
   function dropChance() {
-    return Math.min(.16, .025 + wave * .012);
+    return Math.min(.22, .04 + wave * .015);
   }
 
   function maybeDrop(x, y) {
     if (Math.random() > dropChance()) return;
     const roll = Math.random();
-    const type = roll < .28 ? "life" : roll < .48 ? "boost" : roll < .72 ? "shield" : "slow";
+    const type = roll < .24 ? "life" : roll < .54 ? "boost" : roll < .76 ? "shield" : "slow";
     pickups.push({ x, y, type, bob: Math.random() * Math.PI * 2 });
   }
 
@@ -556,7 +566,7 @@
     shots = shots.filter(shot => shot.y > -15 && !shot.hit);
 
     for (const pickup of pickups) {
-      pickup.y += 78 * dt;
+      pickup.y += 118 * dt;
       pickup.bob += dt * 5;
       if (near(pickup.x, pickup.y + Math.sin(pickup.bob) * 3, playerX, shipY, 24)) {
         pickup.taken = true;
@@ -793,12 +803,16 @@
         nickInput.setCustomValidity("");
         return;
       }
+      nickForm.hidden = true;
+      play.hidden = false;
       if (state === "paused") togglePause();
-      else if (state === "menu" || state === "over") start();
+      else if (state === "menu") start();
+      else if (state === "over") start();
       else syncPilotUI("ready");
     });
   });
   nickEdit.addEventListener("click", () => {
+    if (state === "over" || state === "paused") return;
     syncPilotUI("edit");
     nickInput.focus();
   });
@@ -830,10 +844,23 @@
   });
 
   if ("serviceWorker" in navigator) {
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (refreshing) return;
+      refreshing = true;
+      location.reload();
+    });
     navigator.serviceWorker.register("./sw.js")
-      .then(() => navigator.serviceWorker.ready)
+      .then(registration => {
+        registration.update().catch(() => {});
+        setInterval(() => registration.update().catch(() => {}), 60 * 60 * 1000);
+        return navigator.serviceWorker.ready;
+      })
       .then(() => { byId("offline").hidden = false; })
       .catch(error => console.warn("Offline spelen kon niet worden ingeschakeld.", error));
+  }
+  if (window.matchMedia("(display-mode: standalone)").matches || navigator.standalone) {
+    install.hidden = true;
   }
 
   function frame(time) {
@@ -852,8 +879,16 @@
 
   loadValue("neon-nick", "").then(async value => {
     nickname = normalizeNick(typeof value === "string" ? value : "");
+    if (!nickname) nickname = normalizeNick(stored("neon-nick") || "");
+    if (nickname) await saveValue("neon-nick", nickname);
     const savedBoard = await loadValue("neon-board", []);
     board = Array.isArray(savedBoard) ? savedBoard : [];
+    if (!board.length) {
+      try {
+        const legacy = JSON.parse(stored("neon-board") || "[]");
+        if (Array.isArray(legacy)) board = legacy;
+      } catch { /* ignore broken legacy data */ }
+    }
     if (!best) {
       const personal = board.find(entry => entry.name.toLowerCase() === nickname.toLowerCase());
       if (personal) best = personal.score;

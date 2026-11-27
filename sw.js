@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "neon-sector-";
-const CACHE_NAME = CACHE_PREFIX + "v6";
+const CACHE_NAME = CACHE_PREFIX + "v7";
 const SHELL = [
   "./", "./index.html", "./style.css", "./game.js", "./manifest.webmanifest",
   "./vendor/idb-keyval.js",
@@ -10,10 +10,31 @@ const shellURLs = new Set(SHELL.map(path => new URL(path, self.registration.scop
 const startURL = self.registration.scope;
 const indexURL = new URL("./index.html", startURL).href;
 
+async function putCache(request, response) {
+  if (!response || !response.ok) return response;
+  const cache = await caches.open(CACHE_NAME);
+  await cache.put(request, response.clone());
+  return response;
+}
+
+async function networkFirst(request, fallbackURL) {
+  const cache = await caches.open(CACHE_NAME);
+  try {
+    const fresh = await fetch(request, { cache: "no-store" });
+    await putCache(request, fresh);
+    if (fallbackURL && request.mode === "navigate") await putCache(fallbackURL, fresh);
+    return fresh;
+  } catch {
+    return await cache.match(request) || (fallbackURL ? await cache.match(fallbackURL) : null) || Response.error();
+  }
+}
+
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(
-    SHELL.map(path => new Request(path, { cache: "reload" }))
-  )));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(SHELL.map(path => new Request(path, { cache: "reload" })));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", event => {
@@ -28,15 +49,10 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
-  if (request.mode === "navigate" && (request.url.split("?")[0] === startURL || request.url.split("?")[0] === indexURL)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
-      return await cache.match(indexURL) || fetch(request);
-    })());
-  } else if (shellURLs.has(request.url)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(CACHE_NAME);
-      return await cache.match(request) || fetch(request);
-    })());
+  const url = request.url.split("?")[0];
+  if (request.mode === "navigate" && (url === startURL || url === indexURL || url === startURL + "index.html")) {
+    event.respondWith(networkFirst(request, indexURL));
+  } else if (shellURLs.has(request.url) || shellURLs.has(url)) {
+    event.respondWith(networkFirst(request));
   }
 });
