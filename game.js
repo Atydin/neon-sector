@@ -13,9 +13,16 @@
   const sound = byId("sound");
   const install = byId("install");
   const notice = byId("notice");
+  const inventoryButtons = Array.from(document.querySelectorAll("[data-power]"));
   const height = 500;
   const shipY = height - 43;
   const colors = ["#71ffcc", "#fa77c1", "#a590ff", "#ffbe78"];
+  const powerMeta = {
+    life: { label: "Leven", color: "#fa77c1", glyph: "♥" },
+    boost: { label: "Booster", color: "#ffbe78", glyph: "ϟ" },
+    shield: { label: "Schild", color: "#80deff", glyph: "⬡" }
+  };
+  const powerKeys = { Digit1: "life", Numpad1: "life", Digit2: "boost", Numpad2: "boost", Digit3: "shield", Numpad3: "shield" };
   const ship = [
     "     w     ", "    wmw    ", "    mmm    ", "   mmBmm   ",
     "   mBBBm   ", "  mmmmmmm  ", " mmmpppmmm ",
@@ -48,10 +55,14 @@
   let enemyCooldown = 0;
   let waveTime = 0;
   let nextWave = 0;
+  let boostTime = 0;
+  let shieldTime = 0;
   let enemies = [];
   let shots = [];
   let bolts = [];
   let particles = [];
+  let pickups = [];
+  let bag = { life: 0, boost: 0, shield: 0 };
   let lastFrame = 0;
   let muted = stored("neon-sound") !== "on";
   let audio;
@@ -136,7 +147,7 @@
     if (newWidth === width && canvas.height === height) return;
     const ratio = newWidth / width;
     playerX *= ratio;
-    for (const object of [...enemies, ...shots, ...bolts, ...particles]) object.x *= ratio;
+    for (const object of [...enemies, ...shots, ...bolts, ...particles, ...pickups]) object.x *= ratio;
     width = newWidth;
     canvas.width = width;
     canvas.height = height;
@@ -157,19 +168,34 @@
     });
   }
 
+  function syncInventory() {
+    for (const button of inventoryButtons) {
+      const type = button.dataset.power;
+      const count = bag[type] || 0;
+      const ready = count > 0 && state === "playing";
+      const active = (type === "boost" && boostTime > 0) || (type === "shield" && shieldTime > 0);
+      button.disabled = !ready;
+      button.dataset.ready = String(ready);
+      button.dataset.active = String(active);
+      button.querySelector(".power-count").textContent = String(count);
+      button.setAttribute("aria-label", powerMeta[type].label + ": " + count + " bewaard" + (active ? ", actief" : ""));
+    }
+  }
+
   function hud() {
     byId("score").textContent = String(score).padStart(6, "0");
     byId("best").textContent = String(best).padStart(6, "0");
     byId("wave").textContent = String(wave).padStart(2, "0");
-    byId("lives").textContent = Array.from({ length: 3 }, (_, i) => i < lives ? "♥" : "♡").join(" ");
+    const shown = Math.max(3, Math.min(5, lives));
+    byId("lives").textContent = Array.from({ length: shown }, (_, i) => i < lives ? "♥" : "♡").join(" ");
     byId("lives").setAttribute("aria-label", lives === 1 ? "1 leven" : lives + " levens");
+    syncInventory();
   }
 
   function updateSoundButton() {
     sound.setAttribute("aria-pressed", String(!muted));
     sound.setAttribute("aria-label", muted ? "Geluid aanzetten" : "Geluid uitzetten");
     sound.title = muted ? "Geluid aanzetten" : "Geluid uitzetten";
-    sound.querySelector(".sound-label").textContent = muted ? "Geluid uit" : "Geluid aan";
   }
 
   function unlockAudio() {
@@ -197,7 +223,6 @@
     keys.clear();
     pointers.clear();
     dragId = null;
-    for (const button of document.querySelectorAll(".held")) button.classList.remove("held");
   }
 
   function setState(next) {
@@ -218,6 +243,7 @@
       byId("play-label").textContent = next === "paused" ? "Verder spelen" : "Speel opnieuw";
       play.focus({ preventScroll: true });
     }
+    syncInventory();
   }
 
   function beginWave() {
@@ -248,10 +274,14 @@
     lives = 3;
     invulnerable = 0;
     fireCooldown = 0;
+    boostTime = 0;
+    shieldTime = 0;
     playerX = width / 2;
     shots = [];
     bolts = [];
     particles = [];
+    pickups = [];
+    bag = { life: 0, boost: 0, shield: 0 };
     clearInput();
     setState("playing");
     beginWave();
@@ -274,8 +304,73 @@
     }
   }
 
+  function dropChance() {
+    return Math.min(.42, .08 + wave * .035);
+  }
+
+  function maybeDrop(x, y) {
+    if (Math.random() > dropChance()) return;
+    const roll = Math.random();
+    const type = roll < .34 ? "life" : roll < .67 ? "boost" : "shield";
+    pickups.push({ x, y, type, bob: Math.random() * Math.PI * 2 });
+  }
+
+  function collectPickup(pickup) {
+    if (bag[pickup.type] >= 3) {
+      score += 50;
+      if (score > best) {
+        best = score;
+        save("neon-best", best);
+      }
+    } else {
+      bag[pickup.type]++;
+    }
+    burst(pickup.x, pickup.y, powerMeta[pickup.type].color, 10);
+    beep(620, 920, .12, .04, "triangle");
+    hud();
+  }
+
+  function usePower(type) {
+    if (state !== "playing" || bag[type] < 1) return false;
+    if (type === "life") {
+      if (lives >= 5) return false;
+      bag.life--;
+      lives++;
+      burst(playerX, shipY, powerMeta.life.color, 14);
+      beep(360, 720, .16, .05, "triangle");
+      hud();
+      return true;
+    }
+    if (type === "boost") {
+      bag.boost--;
+      boostTime = Math.max(boostTime, 7.5);
+      fireCooldown = 0;
+      beep(480, 880, .14, .05, "square");
+      hud();
+      return true;
+    }
+    if (type === "shield") {
+      bag.shield--;
+      shieldTime = Math.max(shieldTime, 5.5);
+      invulnerable = Math.max(invulnerable, shieldTime);
+      beep(300, 540, .18, .045, "triangle");
+      hud();
+      return true;
+    }
+    return false;
+  }
+
   function damage() {
-    if (invulnerable > 0) return;
+    if (invulnerable > 0 || shieldTime > 0) {
+      if (shieldTime > 0) {
+        shieldTime = 0;
+        invulnerable = .7;
+        burst(playerX, shipY, powerMeta.shield.color, 18);
+        beep(180, 90, .18, .06, "sawtooth");
+        syncInventory();
+      }
+      return;
+    }
     lives--;
     invulnerable = 1.35;
     burst(playerX, shipY, colors[3], 22);
@@ -292,17 +387,37 @@
     playerX = Math.min(width - 23, Math.max(23, x));
   }
 
+  function fireShot() {
+    const interval = boostTime > 0 ? .08 : .15;
+    if (fireCooldown > 0) return;
+    if (boostTime > 0) {
+      shots.push({ x: playerX - 10, y: shipY - 16 });
+      shots.push({ x: playerX, y: shipY - 22 });
+      shots.push({ x: playerX + 10, y: shipY - 16 });
+    } else {
+      shots.push({ x: playerX, y: shipY - 19 });
+    }
+    fireCooldown = interval;
+    beep(520, 260, .08, boostTime > 0 ? .034 : .026);
+  }
+
   function update(dt) {
     invulnerable -= dt;
     fireCooldown -= dt;
+    if (boostTime > 0) {
+      boostTime = Math.max(0, boostTime - dt);
+      if (boostTime === 0) syncInventory();
+    }
+    if (shieldTime > 0) {
+      shieldTime = Math.max(0, shieldTime - dt);
+      invulnerable = Math.max(invulnerable, shieldTime);
+      if (shieldTime === 0) syncInventory();
+    }
+
     const held = new Set([...Array.from(keys, key => keyControls[key]), ...pointers.values()]);
     const direction = Number(held.has("right")) - Number(held.has("left"));
     steerTo(playerX + direction * 365 * dt);
-    if (held.has("fire") && fireCooldown <= 0) {
-      shots.push({ x: playerX, y: shipY - 19 });
-      fireCooldown = .15;
-      beep(520, 260, .08, .026);
-    }
+    if (held.has("fire")) fireShot();
 
     for (const particle of particles) {
       particle.x += particle.dx * dt;
@@ -313,6 +428,16 @@
 
     for (const shot of shots) shot.y -= 540 * dt;
     shots = shots.filter(shot => shot.y > -15 && !shot.hit);
+
+    for (const pickup of pickups) {
+      pickup.y += 78 * dt;
+      pickup.bob += dt * 5;
+      if (near(pickup.x, pickup.y + Math.sin(pickup.bob) * 3, playerX, shipY, 24)) {
+        pickup.taken = true;
+        collectPickup(pickup);
+      }
+    }
+    pickups = pickups.filter(pickup => !pickup.taken && pickup.y < height + 20);
 
     if (waveDelay > 0) {
       waveDelay -= dt;
@@ -343,6 +468,7 @@
           hud();
           burst(enemy.x, enemy.y, colors[enemy.type + 1], 16);
           beep(240, 80, .13, .047, "triangle");
+          maybeDrop(enemy.x, enemy.y);
           break;
         }
         burst(shot.x, shot.y, colors[3], 5);
@@ -380,6 +506,21 @@
     }
   }
 
+  function drawPickup(pickup) {
+    const meta = powerMeta[pickup.type];
+    const y = pickup.y + Math.sin(pickup.bob) * 3;
+    ctx.fillStyle = meta.color + "55";
+    ctx.fillRect(Math.round(pickup.x - 11), Math.round(y - 11), 22, 22);
+    ctx.strokeStyle = meta.color;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(Math.round(pickup.x - 11) + .5, Math.round(y - 11) + .5, 21, 21);
+    ctx.fillStyle = meta.color;
+    ctx.font = "14px Space Mono, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(meta.glyph, pickup.x, y + 1);
+  }
+
   function render(time) {
     ctx.drawImage(background, 0, 0);
     if (state === "menu") {
@@ -394,9 +535,10 @@
     for (const enemy of enemies) {
       if (enemy.y > -16) sprite(drones[enemy.type], enemy.x, enemy.y, 3, colors[enemy.type + 1]);
     }
+    for (const pickup of pickups) drawPickup(pickup);
     for (const shot of shots) {
       if (shot.hit) continue;
-      ctx.fillStyle = colors[0];
+      ctx.fillStyle = boostTime > 0 ? colors[3] : colors[0];
       ctx.fillRect(Math.round(shot.x - 2), Math.round(shot.y - 8), 4, 16);
       ctx.fillStyle = "#e7fff3";
       ctx.fillRect(Math.round(shot.x - 1), Math.round(shot.y - 8), 2, 7);
@@ -412,8 +554,17 @@
       ctx.fillRect(Math.round(particle.x), Math.round(particle.y), 3, 3);
     }
     ctx.globalAlpha = 1;
-    if (lives > 0 && (invulnerable <= 0 || Math.floor(invulnerable * 13) % 2 === 0)) {
-      sprite(ship, playerX, shipY, 3, colors[1]);
+    if (lives > 0 && (invulnerable <= 0 || shieldTime > 0 || Math.floor(invulnerable * 13) % 2 === 0)) {
+      if (shieldTime > 0) {
+        ctx.strokeStyle = powerMeta.shield.color;
+        ctx.lineWidth = 2;
+        ctx.globalAlpha = .55 + .35 * Math.sin(time / 90);
+        ctx.beginPath();
+        ctx.arc(playerX, shipY, 22, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      sprite(ship, playerX, shipY, 3, boostTime > 0 ? colors[3] : colors[1]);
       ctx.fillStyle = colors[Math.floor(time / 75) % 2];
       ctx.fillRect(Math.round(playerX - 2), shipY + 17, 4, 4 + Math.floor(time / 75) % 4);
     }
@@ -427,6 +578,13 @@
       if (!event.repeat) togglePause();
       return;
     }
+    if (powerKeys[event.code]) {
+      if (state === "playing" && !event.repeat) {
+        event.preventDefault();
+        usePower(powerKeys[event.code]);
+      }
+      return;
+    }
     if (state !== "playing" || !keyControls[event.code]) return;
     event.preventDefault();
     keys.add(event.code);
@@ -437,17 +595,10 @@
     if (document.hidden && state === "playing") togglePause();
   });
 
-  for (const button of document.querySelectorAll("[data-control]")) {
-    button.addEventListener("pointerdown", event => {
-      if (state !== "playing" || event.button !== 0) return;
-      event.preventDefault();
-      button.setPointerCapture(event.pointerId);
-      pointers.set(event.pointerId, button.dataset.control);
-      button.classList.add("held");
-    });
-    button.addEventListener("lostpointercapture", event => {
-      pointers.delete(event.pointerId);
-      button.classList.remove("held");
+  for (const button of inventoryButtons) {
+    button.addEventListener("click", () => {
+      unlockAudio();
+      usePower(button.dataset.power);
     });
   }
 

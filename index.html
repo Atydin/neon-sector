@@ -19,7 +19,13 @@
         <img src="./assets/icon-192.png" width="42" height="42" alt="">
         <span><strong>NEON SECTOR</strong><small>2D ARCADE</small></span>
       </a>
-      <button class="outline install" id="install" type="button"><span aria-hidden="true">↓</span> Installeer app</button>
+      <div class="utilities">
+        <button type="button" class="utility sound" id="sound" aria-label="Geluid aanzetten" aria-pressed="false">
+          <span aria-hidden="true" class="speaker"></span>
+        </button>
+        <button type="button" class="utility pause" id="pause" aria-label="Pauze" title="Pauze" disabled><span aria-hidden="true">Ⅱ</span></button>
+        <button class="outline install" id="install" type="button" aria-label="Installeer app" title="Installeer app"><span aria-hidden="true">↓</span><span class="install-label">Installeer app</span></button>
+      </div>
     </header>
 
     <main class="cabinet" aria-label="Neon Sector">
@@ -37,33 +43,37 @@
           <div class="overlay-content">
             <p class="eyebrow" id="eyebrow">RUIMTESCHIETER</p>
             <h1 id="title">NEON <em>SECTOR</em></h1>
-            <p class="intro" id="intro">Overleef de aanvalsgolven en verbeter je record.</p>
+            <p class="intro" id="intro">Overleef de aanvalsgolven, verzamel power-ups en zet ze in wanneer jij wilt.</p>
             <button class="play" id="play" type="button"><span aria-hidden="true">▶</span> <span id="play-label">Start missie</span></button>
+            <p class="touch-legend">Sleep je schip om te sturen en te vuren.</p>
           </div>
         </section>
         <p class="wave-notice" id="notice" role="status"></p>
       </div>
-      <div class="key-controls">
+      <div class="flight-controls">
+        <div class="inventory" role="group" aria-label="Bewaarde power-ups">
+          <button type="button" data-power="life" disabled>
+            <span class="power-icon" aria-hidden="true">♥</span> Leven
+            <span class="power-count" aria-hidden="true">0</span><kbd aria-hidden="true">1</kbd>
+          </button>
+          <button type="button" data-power="boost" disabled>
+            <span class="power-icon" aria-hidden="true">ϟ</span> Booster
+            <span class="power-count" aria-hidden="true">0</span><kbd aria-hidden="true">2</kbd>
+          </button>
+          <button type="button" data-power="shield" disabled>
+            <span class="power-icon" aria-hidden="true">⬡</span> Schild
+            <span class="power-count" aria-hidden="true">0</span><kbd aria-hidden="true">3</kbd>
+          </button>
+        </div>
         <div class="key-legend" aria-label="Toetsenbordbediening">
           <span><kbd>←</kbd> <kbd>→</kbd> Sturen</span>
           <span><kbd>SPATIE</kbd> Vuren</span>
+          <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Power-ups</span>
           <span><kbd>ESC</kbd> Pauze</span>
         </div>
-        <div class="touch-legend">Stuur en vuur met de knoppen.</div>
-        <div class="utilities">
-          <button type="button" class="utility sound" id="sound" aria-label="Geluid aan" aria-pressed="false" title="Geluid aan">
-            <span aria-hidden="true" class="speaker"></span><span class="sound-label">Geluid uit</span>
-          </button>
-          <button type="button" class="utility pause" id="pause" aria-label="Pauze" title="Pauze" disabled><span aria-hidden="true">Ⅱ</span></button>
-        </div>
-      </div>
-      <div class="touch-controls" aria-label="Touchbediening">
-        <button type="button" data-control="left" aria-label="Links">←</button>
-        <button type="button" data-control="right" aria-label="Rechts">→</button>
-        <button type="button" data-control="fire"><span aria-hidden="true">✦</span> Vuren</button>
       </div>
     </main>
-    <footer><span>NEON SECTOR</span><span class="offline" id="offline" hidden><i></i> OFFLINE BESCHIKBAAR</span></footer>
+    <footer><span class="offline" id="offline" hidden><i></i> OFFLINE BESCHIKBAAR</span></footer>
   </div>
   <dialog id="install-dialog" aria-labelledby="install-title">
     <form method="dialog"><button class="outline close" aria-label="Sluiten">×</button></form>

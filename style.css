@@ -49,16 +49,19 @@ a:focus-visible {
   outline-offset: 4px;
 }
 .site {
-  max-width: 1032px;
+  max-width: 1720px;
   margin: auto;
-  padding: 28px 28px 20px;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 14px 18px 8px;
 }
 .masthead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 10px;
 }
 .brand {
   display: flex;
@@ -99,12 +102,14 @@ a:focus-visible {
   background: #25233a;
   color: var(--mint);
 }
-.install span {
+.install span:first-child {
   color: var(--mint);
   font-size: 18px;
   margin-right: 4px;
 }
 .cabinet {
+  display: grid;
+  grid-template-rows: auto minmax(270px, 1fr) auto;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
@@ -114,7 +119,7 @@ a:focus-visible {
 .hud {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  min-height: 66px;
+  min-height: 57px;
 }
 .hud > div {
   display: flex;
@@ -145,7 +150,6 @@ a:focus-visible {
 }
 .arena {
   position: relative;
-  aspect-ratio: 1.96;
   isolation: isolate;
   overflow: hidden;
   background: #080b1d;
@@ -291,19 +295,61 @@ h1.compact {
   padding: 6px 12px;
   border: 1px solid #335464;
 }
-.key-controls {
+.flight-controls {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 60px;
-  padding: 6px 15px;
+  min-height: 50px;
+  padding: 5px 10px;
   gap: 10px;
+}
+.inventory {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.inventory button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #4b4165;
+  border-radius: 4px;
+  min-height: 38px;
+  background: #211c34;
+  color: var(--white);
+  padding: 0 8px;
+  font-size: 11px;
+}
+.inventory button:disabled {
+  opacity: 0.67;
+  cursor: default;
+}
+.inventory button[data-ready="true"]:hover,
+.inventory button[data-active="true"] {
+  border-color: var(--power-color);
+}
+.inventory button[data-active="true"] {
+  opacity: 1;
+}
+.power-icon {
+  color: var(--power-color);
+  font-size: 17px;
+  line-height: 1;
+}
+[data-power="life"] { --power-color: #fa77c1; }
+[data-power="boost"] { --power-color: #ffbe78; }
+[data-power="shield"] { --power-color: #80deff; }
+.power-count {
+  color: var(--power-color);
+  min-width: 1ch;
+  white-space: nowrap;
 }
 .key-legend,
 .utilities {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
 }
 .key-legend > span {
   display: flex;
@@ -344,7 +390,9 @@ kbd {
   color: var(--white);
 }
 .sound {
+  min-width: 35px;
   display: flex;
+  justify-content: center;
   align-items: center;
   gap: 7px;
 }
@@ -357,14 +405,13 @@ kbd {
 .sound[aria-pressed="true"] {
   color: var(--mint);
 }
-.touch-controls,
 .touch-legend {
   display: none;
 }
 footer {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 15px;
+  text-align: right;
+  min-height: 14px;
+  margin-top: 5px;
   color: var(--muted);
   letter-spacing: 0.13em;
   font-size: 9px;
@@ -404,12 +451,17 @@ dialog h2 {
 dialog p {
   color: #d0d0e7;
 }
+@media (max-width: 760px) {
+  .flight-controls {
+    flex-wrap: wrap;
+  }
+}
 @media (max-width: 640px) {
   .site {
-    padding: 12px 10px;
+    padding: 6px 5px 4px;
   }
   .masthead {
-    margin-bottom: 12px;
+    margin-bottom: 6px;
   }
   .brand strong {
     font-size: 20px;
@@ -419,9 +471,15 @@ dialog p {
     height: 35px;
   }
   .install {
-    font-size: 11px;
+    min-width: 36px;
     min-height: 36px;
-    padding-inline: 8px;
+    padding: 0 6px;
+  }
+  .install span:first-child {
+    margin-right: 0;
+  }
+  .install-label {
+    display: none;
   }
   .hud {
     min-height: 49px;
@@ -435,12 +493,17 @@ dialog p {
   .hud output {
     font-size: 14px;
   }
-  .arena {
-    aspect-ratio: auto;
-    height: clamp(270px, calc(100svh - 235px), 490px);
+  .flight-controls {
+    padding: 4px 5px;
+    min-height: 0;
   }
-  .key-controls {
-    padding-inline: 9px;
+  .inventory {
+    flex: 1 0 100%;
+  }
+  .inventory button {
+    min-height: 40px;
+    gap: 5px;
+    padding-inline: 3px;
   }
   .key-legend,
   .utilities {
@@ -449,49 +512,21 @@ dialog p {
   .key-legend {
     flex-wrap: wrap;
   }
-  .sound-label {
-    display: none;
-  }
   .intro {
     font-size: 12px;
   }
 }
 @media (pointer: coarse) {
-  .key-controls {
-    min-height: 43px;
-  }
-  .key-legend {
+  .key-legend,
+  .inventory kbd {
     display: none;
   }
   .touch-legend {
     display: block;
+    margin: 14px 0 0;
   }
-  .touch-controls {
-    border-top: 1px solid #28283e;
-    padding: 8px 9px;
-    display: grid;
-    grid-template-columns: 1fr 1fr 1.65fr;
-    gap: 8px;
-  }
-  .touch-controls button {
-    min-height: 46px;
-    color: var(--white);
-    font-size: 18px;
-    touch-action: none;
-    user-select: none;
-    border: 1px solid #525475;
-    border-radius: 5px;
-    background: #202239;
-  }
-  .touch-controls button:last-child {
-    font-size: 13px;
-    background: #154537;
-    color: #acffdb;
-    border-color: #398e73;
-  }
-  .touch-controls button:active,
-  .touch-controls button.held {
-    filter: brightness(1.6);
+  .inventory {
+    flex: 1;
   }
 }
 @media (display-mode: standalone) {

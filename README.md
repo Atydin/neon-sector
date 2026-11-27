@@ -5,7 +5,8 @@ Een Nederlandstalige retro 2D-ruimteschieter voor desktop en mobiel.
 [Speel Neon Sector](https://atydin.github.io/neon-sector/)
 
 - Beweeg met de pijltjes of A en D. Houd spatie ingedrukt om te vuren. Pauzeer met Esc.
-- Op een aanraakscherm kun je de knoppen onder het speelveld gebruiken of je schip verslepen om tegelijk te sturen en vuren.
+- Op een aanraakscherm sleep je je schip om tegelijk te sturen en te vuren.
+- Versla vijanden voor power-ups (leven, booster, schild). Bewaar ze en zet ze in met de knoppen of toetsen 1, 2 en 3. Latere golven geven meer drops.
 - Installeer het spel via het browsermenu. Na het eerste succesvolle online bezoek kan het ook offline starten. De hoogste score blijft op je toestel staan.
 
 ## Lokaal draaien
