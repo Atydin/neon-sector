@@ -108,8 +108,10 @@
   let particles = [];
   let pickups = [];
   let lastFrame = 0;
-  let muted = stored("neon-sound") === "off";
+  let muted = stored("neon-audio-muted") === "1";
   let audio;
+  let audioReady = false;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
   const keys = new Set();
   const pointers = new Map();
   let dragId = null;
@@ -225,34 +227,72 @@
     sound.setAttribute("aria-pressed", String(!muted));
     sound.setAttribute("aria-label", muted ? "Geluid aanzetten" : "Geluid uitzetten");
     sound.title = muted ? "Geluid aanzetten" : "Geluid uitzetten";
+    sound.classList.toggle("is-muted", muted);
+  }
+
+  function ensureAudio() {
+    if (!AudioCtx) return null;
+    audio ??= new AudioCtx();
+    return audio;
+  }
+
+  function primeAudio() {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      const buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+      audioReady = true;
+    } catch { /* Some browsers reject empty buffers; resume still helps. */ }
   }
 
   function unlockAudio() {
-    if (muted || !window.AudioContext) return Promise.resolve();
-    audio ??= new AudioContext();
-    if (audio.state === "suspended") return audio.resume().catch(() => {});
+    if (muted || !AudioCtx) return Promise.resolve();
+    const ctx = ensureAudio();
+    if (!ctx) return Promise.resolve();
+    primeAudio();
+    if (ctx.state === "suspended") {
+      return ctx.resume().then(() => {
+        primeAudio();
+        audioReady = true;
+      }).catch(() => {});
+    }
+    audioReady = true;
     return Promise.resolve();
   }
 
   function beep(from, to, duration, volume, type = "square") {
-    if (muted || !window.AudioContext) return;
-    audio ??= new AudioContext();
+    if (muted || !AudioCtx) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
     const tone = () => {
       if (muted || !audio || audio.state !== "running") return;
-      const oscillator = audio.createOscillator();
-      const gain = audio.createGain();
-      const now = audio.currentTime;
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(from, now);
-      oscillator.frequency.exponentialRampToValueAtTime(to, now + duration);
-      gain.gain.setValueAtTime(volume, now);
-      gain.gain.exponentialRampToValueAtTime(.001, now + duration);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start(now);
-      oscillator.stop(now + duration);
+      try {
+        const oscillator = audio.createOscillator();
+        const gain = audio.createGain();
+        const now = audio.currentTime;
+        const level = Math.max(0.0008, volume);
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(Math.max(40, from), now);
+        oscillator.frequency.linearRampToValueAtTime(Math.max(40, to), now + duration);
+        gain.gain.setValueAtTime(level, now);
+        gain.gain.linearRampToValueAtTime(0.0008, now + duration);
+        oscillator.connect(gain).connect(audio.destination);
+        oscillator.start(now);
+        oscillator.stop(now + duration + 0.02);
+      } catch { /* Ignore transient audio glitches. */ }
     };
-    if (audio.state === "suspended") audio.resume().then(tone).catch(() => {});
-    else tone();
+    if (ctx.state === "suspended") {
+      ctx.resume().then(() => {
+        primeAudio();
+        tone();
+      }).catch(() => {});
+    } else {
+      tone();
+    }
   }
 
   function clearInput() {
@@ -439,10 +479,9 @@
     particles = [];
     pickups = [];
     clearInput();
-    unlockAudio();
     setState("playing");
     beginWave();
-    beep(270, 570, .17, .04, "triangle");
+    beep(270, 570, .18, .12, "triangle");
   }
 
   function togglePause() {
@@ -489,18 +528,18 @@
           save("neon-best", best);
         }
       }
-      beep(360, 720, .16, .05, "triangle");
+      beep(360, 720, .16, .14, "triangle");
     } else if (pickup.type === "boost") {
       boostTime = Math.max(boostTime, 3.4);
       fireCooldown = 0;
-      beep(480, 880, .14, .05, "square");
+      beep(480, 880, .14, .14, "square");
     } else if (pickup.type === "shield") {
       shieldTime = Math.max(shieldTime, 3.2);
       invulnerable = Math.max(invulnerable, shieldTime);
-      beep(300, 540, .18, .045, "triangle");
+      beep(300, 540, .18, .13, "triangle");
     } else if (pickup.type === "slow") {
       slowTime = Math.max(slowTime, 4.2);
-      beep(220, 140, .2, .05, "triangle");
+      beep(220, 140, .2, .13, "triangle");
     }
     flashPickup(meta.label);
     hud();
@@ -512,14 +551,14 @@
         shieldTime = 0;
         invulnerable = .7;
         burst(playerX, shipY, powerMeta.shield.color, 18);
-        beep(180, 90, .18, .06, "sawtooth");
+        beep(180, 90, .18, .16, "sawtooth");
       }
       return;
     }
     lives--;
     invulnerable = 1.35;
     burst(playerX, shipY, colors[3], 22);
-    beep(140, 39, .32, .09, "sawtooth");
+    beep(140, 55, .32, .18, "sawtooth");
     hud();
     if (lives === 0) setState("over");
   }
@@ -542,7 +581,7 @@
       shots.push({ x: playerX, y: shipY - 19 });
     }
     fireCooldown = interval;
-    beep(520, 260, .08, boostTime > 0 ? .03 : .026);
+    beep(520, 260, .07, boostTime > 0 ? .1 : .08);
   }
 
   function update(dt) {
@@ -614,7 +653,7 @@
           }
           hud();
           burst(enemy.x, enemy.y, enemy.color, enemy.type >= 3 ? 24 : 16);
-          beep(enemy.type >= 3 ? 180 : 240, 80, .13, .047, "triangle");
+          beep(enemy.type >= 3 ? 180 : 240, 80, .13, .12, "triangle");
           maybeDrop(enemy.x, enemy.y);
           break;
         }
@@ -657,7 +696,7 @@
       wave++;
       bolts = [];
       beginWave();
-      beep(430, 760, .2, .055, "triangle");
+      beep(430, 760, .2, .14, "triangle");
     }
   }
 
@@ -792,8 +831,20 @@
     pointers.delete(event.pointerId);
   });
 
-  play.addEventListener("click", () => {
+  function armAudioFromGesture() {
+    if (muted) return;
     unlockAudio();
+    beep(520, 700, .05, .05, "triangle");
+  }
+
+  play.addEventListener("pointerdown", armAudioFromGesture);
+  nickSave.addEventListener("pointerdown", armAudioFromGesture);
+  canvas.addEventListener("pointerdown", () => {
+    if (!muted) unlockAudio();
+  }, { capture: true });
+
+  play.addEventListener("click", () => {
+    armAudioFromGesture();
     if (!nickname) {
       syncPilotUI("edit");
       nickInput.focus();
@@ -804,7 +855,7 @@
   });
   nickForm.addEventListener("submit", event => {
     event.preventDefault();
-    unlockAudio();
+    armAudioFromGesture();
     persistNick(nickInput.value).then(ok => {
       if (!ok) {
         nickInput.setCustomValidity("Minimaal 2 tekens");
@@ -828,10 +879,16 @@
   pause.addEventListener("click", togglePause);
   sound.addEventListener("click", () => {
     muted = !muted;
-    save("neon-sound", muted ? "off" : "on");
-    try { localStorage.setItem("neon-sound", muted ? "off" : "on"); } catch { /* optional */ }
+    save("neon-audio-muted", muted ? "1" : "0");
     updateSoundButton();
-    unlockAudio().then(() => beep(470, 610, .12, .06, "triangle"));
+    if (!muted) {
+      unlockAudio();
+      primeAudio();
+      beep(470, 610, .14, .18, "triangle");
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !muted) unlockAudio();
   });
 
   let installPrompt;

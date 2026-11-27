@@ -510,6 +510,10 @@ kbd {
 .sound[aria-pressed="true"] {
   color: var(--mint);
 }
+.sound.is-muted {
+  color: #6d6a86;
+  opacity: 0.75;
+}
 .touch-legend {
   display: none;
 }
