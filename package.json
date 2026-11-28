@@ -1,1 +1,13 @@
-{"name":"neon-sector","private":true,"dependencies":{"idb-keyval":"6.3.0"}}
+{
+  "name": "neon-sector",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server/index.mjs",
+    "dev": "node server/index.mjs"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1",
+    "idb-keyval": "6.3.0"
+  }
+}

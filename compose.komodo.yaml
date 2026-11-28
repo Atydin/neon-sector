@@ -1,0 +1,22 @@
+services:
+  app:
+    image: ${APP_IMAGE:-ghcr.io/atydin/neon-sector:latest}
+    pull_policy: always
+    user: "999:10"
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_PATH: /data/neon-sector.db
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://atydin.github.io,https://neon.thuis.pro}
+    ports:
+      - "${APP_PORT:-3082}:3000"
+    volumes:
+      - ${DATA_ROOT:-/volume2/docker_ssd/neon-sector}/data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 15s

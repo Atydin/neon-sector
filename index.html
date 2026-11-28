@@ -13,6 +13,7 @@
   <link rel="icon" href="./assets/icon-192.png">
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="stylesheet" href="./style.css">
+  <script src="./config.js"></script>
   <script src="./vendor/idb-keyval.js" defer></script>
   <script src="./game.js" defer></script>
 </head>
@@ -24,6 +25,7 @@
         <span><strong>NEON SECTOR</strong><small>2D ARCADE</small></span>
       </a>
       <div class="utilities">
+        <button type="button" class="utility board-btn" id="board-open" aria-label="Ranglijst" title="Ranglijst">🏆</button>
         <button type="button" class="utility sound" id="sound" aria-label="Geluid aanzetten" aria-pressed="false">
           <span aria-hidden="true" class="speaker"></span>
         </button>
@@ -56,14 +58,8 @@
             </form>
             <button class="play" id="play" type="button" hidden><span aria-hidden="true">▶</span> <span id="play-label">Start missie</span></button>
             <p class="touch-legend">Sleep je schip om te sturen en te vuren.</p>
-            <section class="board-panel" aria-label="Ranglijst">
-              <div class="board-head">
-                <h2>Ranglijst</h2>
-                <button type="button" class="text-btn" id="nick-edit" hidden>Naam wijzigen</button>
-              </div>
-              <ol class="board" id="board"></ol>
-              <p class="board-empty" id="board-empty">Nog geen scores. Jij kunt de eerste zijn.</p>
-            </section>
+            <p class="board-hint">Tik rechtsboven op 🏆 voor de gedeelde ranglijst.</p>
+            <button type="button" class="text-btn" id="nick-edit" hidden>Naam wijzigen</button>
           </div>
         </section>
         <p class="wave-notice" id="notice" role="status"></p>
@@ -83,6 +79,13 @@
     <h2 id="install-title">Installeer Neon Sector</h2>
     <p>Open het menu van je browser en kies <strong>App installeren</strong> of <strong>Toevoegen aan startscherm</strong>.</p>
     <p>Op iPhone en iPad open je dit spel in Safari en kies je <strong>Delen → Zet op beginscherm</strong>.</p>
+  </dialog>
+  <dialog id="board-dialog" aria-labelledby="board-title">
+    <form method="dialog"><button class="outline close" aria-label="Sluiten">×</button></form>
+    <h2 id="board-title">Ranglijst</h2>
+    <p class="board-status" id="board-status">Gedeelde scores van alle spelers.</p>
+    <ol class="board" id="board"></ol>
+    <p class="board-empty" id="board-empty">Nog geen scores. Jij kunt de eerste zijn.</p>
   </dialog>
 </body>
 </html>

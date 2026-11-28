@@ -22,8 +22,16 @@
   const pilotName = byId("pilot-name");
   const boardList = byId("board");
   const boardEmpty = byId("board-empty");
-  const boardPanel = document.querySelector(".board-panel");
+  const boardStatus = byId("board-status");
+  const boardOpen = byId("board-open");
+  const boardDialog = byId("board-dialog");
   const height = 500;
+  const apiBase = (() => {
+    const configured = String(window.NEON_API_BASE || "").trim().replace(/\/$/, "");
+    if (configured && configured !== "/") return configured;
+    if (location.protocol === "http:" || location.protocol === "https:") return "";
+    return "";
+  })();
   const shipY = height - 43;
   const colors = ["#71ffcc", "#fa77c1", "#a590ff", "#ffbe78", "#ff5e6c", "#ffe566"];
   const powerMeta = {
@@ -313,7 +321,6 @@
     play.hidden = showNick;
     pilot.hidden = showNick || !nickname;
     nickEdit.hidden = !nickname || state !== "menu" || showNick;
-    boardPanel.hidden = state === "paused";
     if (nickname) pilotName.textContent = nickname;
     if (showNick) {
       nickInput.value = nickname;
@@ -323,8 +330,35 @@
     }
   }
 
+  function apiUrl(path) {
+    return (apiBase || "") + path;
+  }
+
+  async function fetchGlobalBoard() {
+    const response = await fetch(apiUrl("/api/scores?limit=25"), { cache: "no-store" });
+    if (!response.ok) throw new Error("board_http_" + response.status);
+    const data = await response.json();
+    if (!Array.isArray(data.scores)) throw new Error("board_bad_payload");
+    return data.scores.map(entry => ({
+      name: entry.name,
+      score: Number(entry.score) || 0,
+      wave: Number(entry.wave) || 1,
+      at: Number(entry.at) || Date.now()
+    }));
+  }
+
+  async function postGlobalScore(points, waveReached) {
+    const response = await fetch(apiUrl("/api/scores"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: nickname, score: points, wave: waveReached })
+    });
+    if (!response.ok) throw new Error("score_http_" + response.status);
+    return response.json();
+  }
+
   function renderBoard() {
-    const rows = board.slice(0, 10);
+    const rows = board.slice(0, 25);
     boardList.replaceChildren();
     boardEmpty.hidden = rows.length > 0;
     rows.forEach((entry, index) => {
@@ -336,6 +370,25 @@
       item.querySelector(".score").textContent = String(entry.score).padStart(6, "0");
       boardList.appendChild(item);
     });
+  }
+
+  async function refreshBoard(statusText) {
+    try {
+      board = await fetchGlobalBoard();
+      await saveValue("neon-board", board);
+      if (boardStatus) boardStatus.textContent = statusText || "Gedeelde scores van alle spelers.";
+    } catch {
+      if (boardStatus) boardStatus.textContent = "Globale ranglijst offline — lokale cache getoond.";
+    }
+    renderBoard();
+  }
+
+  async function openBoard() {
+    if (state === "playing") togglePause();
+    if (boardStatus) boardStatus.textContent = "Ranglijst laden…";
+    renderBoard();
+    if (!boardDialog.open) boardDialog.showModal();
+    await refreshBoard();
   }
 
   async function persistNick(value) {
@@ -352,28 +405,45 @@
       renderBoard();
       return null;
     }
-    const list = board.slice();
     const key = nickname.toLowerCase();
-    const existing = list.find(entry => entry.name.toLowerCase() === key);
-    let improved = false;
-    if (existing) {
-      if (points > existing.score) {
-        existing.score = points;
-        existing.wave = waveReached;
-        existing.at = Date.now();
-        existing.name = nickname;
+    try {
+      const result = await postGlobalScore(points, waveReached);
+      if (Array.isArray(result.scores)) {
+        board = result.scores.map(entry => ({
+          name: entry.name,
+          score: Number(entry.score) || 0,
+          wave: Number(entry.wave) || 1,
+          at: Number(entry.at) || Date.now()
+        }));
+        await saveValue("neon-board", board);
+      } else {
+        await refreshBoard();
+      }
+      renderBoard();
+      return { rank: result.rank || null, improved: Boolean(result.improved) };
+    } catch {
+      const list = board.slice();
+      const existing = list.find(entry => entry.name.toLowerCase() === key);
+      let improved = false;
+      if (existing) {
+        if (points > existing.score) {
+          existing.score = points;
+          existing.wave = waveReached;
+          existing.at = Date.now();
+          existing.name = nickname;
+          improved = true;
+        }
+      } else {
+        list.push({ name: nickname, score: points, wave: waveReached, at: Date.now() });
         improved = true;
       }
-    } else {
-      list.push({ name: nickname, score: points, wave: waveReached, at: Date.now() });
-      improved = true;
+      list.sort((a, b) => b.score - a.score || a.at - b.at);
+      board = list.slice(0, 25);
+      await saveValue("neon-board", board);
+      renderBoard();
+      const rank = board.findIndex(entry => entry.name.toLowerCase() === key) + 1;
+      return { rank: rank || null, improved, offline: true };
     }
-    list.sort((a, b) => b.score - a.score || a.at - b.at);
-    board = list.slice(0, 10);
-    await saveValue("neon-board", board);
-    renderBoard();
-    const rank = board.findIndex(entry => entry.name.toLowerCase() === key) + 1;
-    return { rank: rank || null, improved };
   }
 
   function setState(next) {
@@ -398,7 +468,6 @@
         pilotName.textContent = nickname;
       }
       nickEdit.hidden = true;
-      boardPanel.hidden = next === "paused";
       if (next === "paused") {
         byId("intro").textContent = "Klaar om verder te gaan?";
         play.focus({ preventScroll: true });
@@ -845,8 +914,12 @@
   }, { passive: false });
 
   const keyControls = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", Space: "fire" };
+  boardOpen.addEventListener("click", () => {
+    openBoard().catch(() => {});
+  });
+
   window.addEventListener("keydown", event => {
-    if (byId("install-dialog").open || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (byId("install-dialog").open || boardDialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target === nickInput || (event.target && event.target.closest && event.target.closest(".nick-form"))) return;
     if (event.code === "Escape") {
       event.preventDefault();
@@ -1015,5 +1088,6 @@
     }
     hud();
     setState("menu");
+    refreshBoard().catch(() => {});
   });
 })();

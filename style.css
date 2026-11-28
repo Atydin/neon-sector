@@ -261,7 +261,6 @@ canvas {
 .nick-form[hidden],
 .play[hidden],
 .pilot[hidden],
-.board-panel[hidden],
 .text-btn[hidden],
 .board-empty[hidden],
 .install[hidden],
@@ -343,6 +342,21 @@ h1.compact {
 .pilot strong {
   color: var(--mint);
 }
+.board-btn {
+  min-width: 35px;
+  font-size: 16px;
+  line-height: 1;
+}
+.board-hint {
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+.board-status {
+  margin: 0 0 12px;
+  color: #d0d0e7;
+  font-size: 12px;
+}
 .nick-form {
   display: grid;
   gap: 8px;
@@ -372,32 +386,12 @@ h1.compact {
   outline: 2px solid var(--mint);
   outline-offset: 2px;
 }
-.board-panel {
-  width: min(100%, 320px);
-  margin: 16px auto 0;
-  text-align: left;
-}
-.board-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.board-head h2 {
-  margin: 0;
-  font:
-    800 16px/1 Barlow,
-    Impact,
-    sans-serif;
-  letter-spacing: 0.08em;
-  color: var(--white);
-}
 .text-btn {
   border: 0;
   background: transparent;
   color: var(--mint);
   padding: 0;
+  margin-top: 10px;
   font-size: 11px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -408,6 +402,8 @@ h1.compact {
   padding: 0;
   border: 1px solid #2f2e48;
   background: #121227cc;
+  max-height: min(50vh, 360px);
+  overflow: auto;
 }
 .board li {
   display: grid;

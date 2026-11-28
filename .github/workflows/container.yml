@@ -1,0 +1,51 @@
+name: container
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm install
+      - name: Smoke API
+        run: |
+          mkdir -p data
+          DB_PATH="$PWD/data/test.db" PORT=3456 node server/index.mjs &
+          pid=$!
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsS http://127.0.0.1:3456/api/health; then break; fi
+            sleep 0.4
+          done
+          curl -fsS -X POST http://127.0.0.1:3456/api/scores \
+            -H 'content-type: application/json' \
+            -d '{"name":"Atakan","score":1234,"wave":3}' | tee /tmp/score.json
+          curl -fsS 'http://127.0.0.1:3456/api/scores?limit=5' | tee /tmp/list.json
+          grep -q Atakan /tmp/list.json
+          kill "$pid"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ghcr.io/atydin/neon-sector:latest
+            ghcr.io/atydin/neon-sector:sha-${{ github.sha }}
+          platforms: linux/amd64
