@@ -30,7 +30,8 @@
     life: { label: "LEVEN +1", color: "#fa77c1", glyph: "♥" },
     boost: { label: "BOOSTER", color: "#ffbe78", glyph: "ϟ" },
     shield: { label: "SCHILD", color: "#80deff", glyph: "⬡" },
-    slow: { label: "TIJDREMMER", color: "#a590ff", glyph: "✶" }
+    slow: { label: "TIJDREMMER", color: "#a590ff", glyph: "✶" },
+    nova: { label: "NOVA BOM", color: "#fff0a8", glyph: "✸" }
   };
   const ship = [
     "     w     ", "    wmw    ", "    mmm    ", "   mmBmm   ",
@@ -425,17 +426,25 @@
     }
   }
 
-  function pickEnemyType(row, column, rows, columns) {
-    const basic = (row + Math.floor((wave - 1) / 2)) % 3;
-    if (wave < 3) return basic;
-    if (wave >= 5 && row === 0 && column === Math.floor((columns - 1) / 2)) return 3;
-    if (wave >= 7 && row === 0 && (column === 1 || column === columns - 2)) return 3;
-    const roll = ((wave * 17 + row * 13 + column * 7) % 100) / 100;
-    const elite = Math.min(.5, (wave - 2) * .07);
-    if (wave >= 4 && row === 0 && roll < elite * .55) return 4;
-    if (wave >= 3 && row < Math.max(1, rows - 1) && roll < elite) return roll < elite * .4 ? 4 : 3;
-    if (wave >= 6 && row === rows - 1 && roll > .82) return 4;
-    return basic;
+  function makeEnemy(type, column, columns, row) {
+    const kind = enemyKinds[type];
+    return {
+      x: 0, y: -30, origin: (column + .5) / columns,
+      spawn: row * .44 + column * .06,
+      type, hp: kind.hp, maxHp: kind.hp,
+      score: kind.score, scale: kind.scale, color: kind.color,
+      aim: kind.aim, dual: kind.dual, speed: kind.speed, radius: kind.radius
+    };
+  }
+
+  function eliteBudgetForWave() {
+    if (wave < 5) return 0;
+    if (wave === 5) return Math.random() < .55 ? 1 : 0;
+    if (wave === 6) return 1;
+    if (wave === 7) return 1 + (Math.random() < .4 ? 1 : 0);
+    if (wave <= 9) return 2;
+    if (wave <= 11) return 2 + (Math.random() < .5 ? 1 : 0);
+    return Math.min(5, 3 + Math.floor((wave - 12) / 2));
   }
 
   function beginWave() {
@@ -449,16 +458,31 @@
     enemies = [];
     for (let row = 0; row < rows; row++) {
       for (let column = 0; column < columns; column++) {
-        const type = pickEnemyType(row, column, rows, columns);
-        const kind = enemyKinds[type];
-        enemies.push({
-          x: 0, y: -30, origin: (column + .5) / columns,
-          spawn: row * .44 + column * .06,
-          type, hp: kind.hp, maxHp: kind.hp,
-          score: kind.score, scale: kind.scale, color: kind.color,
-          aim: kind.aim, dual: kind.dual, speed: kind.speed, radius: kind.radius
-        });
+        enemies.push(makeEnemy(Math.floor(Math.random() * 3), column, columns, row));
       }
+    }
+
+    let elites = Math.min(eliteBudgetForWave(), Math.max(0, Math.floor(enemies.length / 5)));
+    const slots = enemies.map((_, index) => index);
+    for (let i = slots.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+    }
+    for (let i = 0; i < elites; i++) {
+      const tankChance = wave < 7 ? 0 : wave < 9 ? .28 : .5;
+      const type = Math.random() < tankChance ? 3 : 4;
+      const kind = enemyKinds[type];
+      const enemy = enemies[slots[i]];
+      enemy.type = type;
+      enemy.hp = kind.hp;
+      enemy.maxHp = kind.hp;
+      enemy.score = kind.score;
+      enemy.scale = kind.scale;
+      enemy.color = kind.color;
+      enemy.aim = kind.aim;
+      enemy.dual = kind.dual;
+      enemy.speed = kind.speed;
+      enemy.radius = kind.radius;
     }
     hud();
   }
@@ -507,13 +531,41 @@
   function maybeDrop(x, y) {
     if (Math.random() > dropChance()) return;
     const roll = Math.random();
-    const type = roll < .24 ? "life" : roll < .54 ? "boost" : roll < .76 ? "shield" : "slow";
+    let type = "slow";
+    if (wave >= 5 && roll < .07) type = "nova";
+    else if (roll < .28) type = "life";
+    else if (roll < .54) type = "boost";
+    else if (roll < .76) type = "shield";
     pickups.push({ x, y, type, bob: Math.random() * Math.PI * 2 });
   }
 
   function flashPickup(label) {
     notice.textContent = label;
     pickupFlash = 1.15;
+  }
+
+  function detonateNova() {
+    let gained = 0;
+    for (const enemy of enemies) {
+      if (enemy.hp <= 0) continue;
+      gained += enemy.score;
+      burst(enemy.x, enemy.y, enemy.color, 22);
+      enemy.hp = 0;
+    }
+    enemies = [];
+    bolts = [];
+    for (let i = 0; i < 28; i++) {
+      burst(Math.random() * width, 40 + Math.random() * (height - 80), powerMeta.nova.color, 3);
+    }
+    score += gained;
+    if (score > best) {
+      best = score;
+      save("neon-best", best);
+    }
+    invulnerable = Math.max(invulnerable, 1.4);
+    shieldTime = Math.max(shieldTime, .8);
+    beep(120, 40, .35, .2, "sawtooth");
+    beep(520, 120, .28, .16, "square");
   }
 
   function collectPickup(pickup) {
@@ -540,6 +592,8 @@
     } else if (pickup.type === "slow") {
       slowTime = Math.max(slowTime, 4.2);
       beep(220, 140, .2, .13, "triangle");
+    } else if (pickup.type === "nova") {
+      detonateNova();
     }
     flashPickup(meta.label);
     hud();
