@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Database from "better-sqlite3";
+import { attachDuelServer, duelHealth } from "./duel.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -131,7 +132,7 @@ async function handleApi(req, res, url, origin) {
   }
 
   if (url.pathname === "/api/health") {
-    sendJson(res, 200, { ok: true }, origin);
+    sendJson(res, 200, { ok: true, duel: duelHealth() }, origin);
     return;
   }
 
@@ -218,6 +219,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+attachDuelServer(server);
+
 server.listen(PORT, () => {
-  console.log(`Neon Sector listening on :${PORT} db=${DB_PATH}`);
+  console.log(`Neon Sector listening on :${PORT} db=${DB_PATH} duel=/duel`);
 });

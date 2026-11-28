@@ -94,6 +94,7 @@
 
   let width = 980;
   let state = "menu";
+  let mode = "solo";
   let score = 0;
   let best = Math.max(0, Number(stored("neon-best")) || 0);
   let nickname = "";
@@ -314,13 +315,15 @@
     return String(value || "").replace(/\s+/g, " ").trim().slice(0, 12);
   }
 
-  function syncPilotUI(mode = "ready") {
-    const editing = mode === "edit" || !nickname;
-    const showNick = editing && (state === "menu" || mode === "edit");
+  function syncPilotUI(uiMode = "ready") {
+    const editing = uiMode === "edit" || !nickname;
+    const showNick = editing && (state === "menu" || uiMode === "edit");
+    const duelBtn = byId("duel");
     nickForm.hidden = !showNick;
-    play.hidden = showNick;
+    play.hidden = showNick || mode !== "solo";
+    if (duelBtn) duelBtn.hidden = showNick || !nickname || state !== "menu" || mode !== "solo";
     pilot.hidden = showNick || !nickname;
-    nickEdit.hidden = !nickname || state !== "menu" || showNick;
+    nickEdit.hidden = !nickname || state !== "menu" || showNick || mode !== "solo";
     if (nickname) pilotName.textContent = nickname;
     if (showNick) {
       nickInput.value = nickname;
@@ -448,6 +451,13 @@
 
   function setState(next) {
     state = next;
+    const duelBtn = byId("duel");
+    if (mode === "duel" || mode === "duel-play") {
+      overlay.hidden = mode === "duel-play";
+      pause.disabled = true;
+      if (duelBtn) duelBtn.hidden = true;
+      return;
+    }
     overlay.hidden = next === "playing";
     pause.disabled = next === "menu" || next === "over";
     pause.setAttribute("aria-label", next === "paused" ? "Hervatten" : "Pauze");
@@ -463,6 +473,7 @@
       playLabel.textContent = next === "paused" ? "Verder spelen" : "Speel opnieuw";
       nickForm.hidden = true;
       play.hidden = false;
+      if (duelBtn) duelBtn.hidden = true;
       if (nickname) {
         pilot.hidden = false;
         pilotName.textContent = nickname;
@@ -489,9 +500,11 @@
       byId("intro").textContent = "Overleef de aanvalsgolven en pak power-ups die meteen activeren.";
       playLabel.textContent = "Start missie";
       syncPilotUI(nickname ? "ready" : "edit");
+      if (duelBtn) duelBtn.hidden = !nickname;
       renderBoard();
     } else {
       syncPilotUI("ready");
+      if (duelBtn) duelBtn.hidden = true;
     }
   }
 
@@ -578,6 +591,7 @@
   }
 
   function togglePause() {
+    if (mode !== "solo") return;
     if (state === "playing") setState("paused");
     else if (state === "paused") {
       setState("playing");
@@ -840,6 +854,14 @@
 
   function render(time) {
     ctx.drawImage(background, 0, 0);
+    if (mode !== "solo") {
+      if (window.NeonDuel && window.NeonDuel.render(ctx, width, height, time)) return;
+      if (state === "menu" || mode === "duel") {
+        sprite(ship, width * .5, height - 41, 3, colors[1]);
+        sprite(ship, width * .5, 60, 3, colors[2]);
+      }
+      return;
+    }
     if (state === "menu") {
       sprite(drones[0], width * .14, 111, 3, colors[1]);
       sprite(drones[3], width * .82, 98, 4, colors[4]);
@@ -931,9 +953,9 @@
     keys.add(event.code);
   });
   window.addEventListener("keyup", event => keys.delete(event.code));
-  window.addEventListener("blur", () => { if (state === "playing") togglePause(); });
+  window.addEventListener("blur", () => { if (mode === "solo" && state === "playing") togglePause(); });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && state === "playing") togglePause();
+    if (document.hidden && mode === "solo" && state === "playing") togglePause();
   });
 
   function drag(event) {
@@ -972,6 +994,7 @@
 
   play.addEventListener("click", () => {
     armAudioFromGesture();
+    if (mode !== "solo") return;
     if (!nickname) {
       syncPilotUI("edit");
       nickInput.focus();
@@ -991,7 +1014,17 @@
         return;
       }
       nickForm.hidden = true;
+      if (window.NeonDuel && window.NeonDuel.joinPending) {
+        window.NeonDuel.joinPending();
+        if (mode !== "solo") return;
+      }
+      const pending = new URLSearchParams(location.search).get("duel");
+      if (pending && window.NeonDuel && window.NeonDuel.bootFromQuery) {
+        window.NeonDuel.bootFromQuery();
+        return;
+      }
       play.hidden = false;
+      if (byId("duel")) byId("duel").hidden = false;
       if (state === "paused") togglePause();
       else if (state === "menu") start();
       else if (state === "over") start();
@@ -1059,10 +1092,44 @@
   function frame(time) {
     const dt = Math.min(.04, (time - lastFrame) / 1000);
     lastFrame = time;
-    if (state === "playing") update(dt);
+    if (mode !== "solo") {
+      if (window.NeonDuel) window.NeonDuel.onFrame(dt);
+    } else if (state === "playing") {
+      update(dt);
+    }
     render(time);
     requestAnimationFrame(frame);
   }
+
+  window.NeonSector = {
+    apiBase: () => apiBase,
+    getNickname: () => nickname,
+    promptNickname: () => {
+      syncPilotUI("edit");
+      nickInput.focus({ preventScroll: true });
+    },
+    setMode: next => {
+      mode = next;
+      if (next === "duel" || next === "duel-play") {
+        state = next === "duel-play" ? "playing" : "menu";
+        clearInput();
+        enemies = [];
+        shots = [];
+        bolts = [];
+        particles = [];
+        pickups = [];
+        pause.disabled = true;
+      }
+      setState(state);
+    },
+    isDuelMode: () => mode === "duel" || mode === "duel-play",
+    isDuelPlaying: () => mode === "duel-play",
+    returnToMenu: () => {
+      mode = "solo";
+      notice.textContent = "";
+      setState("menu");
+    }
+  };
 
   hud();
   updateSoundButton();
@@ -1089,5 +1156,8 @@
     hud();
     setState("menu");
     refreshBoard().catch(() => {});
+    if (window.NeonDuel && window.NeonDuel.bootFromQuery) {
+      requestAnimationFrame(() => window.NeonDuel.bootFromQuery());
+    }
   });
 })();

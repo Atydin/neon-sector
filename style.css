@@ -265,6 +265,7 @@ canvas {
 .board-empty[hidden],
 .install[hidden],
 .offline[hidden],
+.duel-panel[hidden],
 .wave-notice:empty {
   display: none !important;
 }
@@ -320,6 +321,49 @@ h1.compact {
 .play:active {
   transform: translateY(2px);
   box-shadow: 0 2px #247e68;
+}
+.play.duel-play {
+  margin-top: 10px;
+  background: transparent;
+  color: var(--mint);
+  box-shadow: none;
+}
+.play.duel-play:hover {
+  background: #1a2438;
+}
+.duel-panel {
+  width: min(100%, 320px);
+  margin: 8px auto 0;
+  display: grid;
+  gap: 8px;
+}
+.duel-code-line {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+.duel-code-line strong {
+  color: var(--mint);
+  font-size: 22px;
+  letter-spacing: 0.28em;
+}
+.duel-link {
+  margin: 0;
+  color: #b7b3d4;
+  font-size: 11px;
+  word-break: break-all;
+}
+.duel-status,
+.duel-hp {
+  margin: 0;
+  color: #dedbf3;
+  font-size: 12px;
+}
+.duel-actions {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
 }
 .wave-notice {
   position: absolute;

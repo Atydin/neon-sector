@@ -9,6 +9,7 @@ Een Nederlandstalige retro 2D-ruimteschieter voor desktop en mobiel.
 - Versla vijanden voor zeldzame power-ups (leven, booster, schild, tijdremmer, nova bom). Ze activeren meteen bij oppakken.
 - Zwaardere tanks en jagers komen pas later en willekeurig opbouwend binnen; de nova bom veegt alle vijanden op het scherm weg.
 - Kies eenmalig een nickname. Scores gaan naar de **gedeelde SQLite-ranglijst** (rechtsboven 🏆).
+- **Duel 1v1:** maak een room, deel de link, speel live tegen elkaar (jij onderaan, tegenstander bovenaan, eerste met 3 treffers wint). WebSocket via `wss://neon.thuis.pro/duel`.
 - Op iPhone en Samsung houdt de layout rekening met statusbalk/safe-area, ook als geïnstalleerde PWA.
 - Installeer het spel via het browsermenu. Na het eerste succesvolle online bezoek kan het ook offline starten.
 
@@ -31,9 +32,9 @@ window.NEON_API_BASE = "https://neon.thuis.pro";
 1. Image: `ghcr.io/atydin/neon-sector:latest` (bouw via GitHub Actions op `main`)
 2. Compose: `compose.komodo.yaml`
 3. Env: kopieer `.env.komodo.example` naar Komodo Stack Environment
-4. Datamap als `999:10`, bv. `/volume2/docker_ssd/neon-sector/data`
-5. Hostpoort standaard `3082`
-6. Bestaande Cloudflare Tunnel doorverwijzen naar `http://<NAS-IP>:3082`
+4. Data: Docker volume `neon_data` (bind naar `/volume2/docker_ssd/neon-sector/data` kan later als die map `999:10` is)
+5. Hostpoort standaard `3084` (3082 is JobSpy)
+6. Bestaande Cloudflare Tunnel doorverwijzen naar `http://192.168.1.98:3084`
 
 ## Lokaal draaien
 

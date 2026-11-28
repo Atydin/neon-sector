@@ -16,6 +16,7 @@
   <script src="./config.js"></script>
   <script src="./vendor/idb-keyval.js" defer></script>
   <script src="./game.js" defer></script>
+  <script src="./duel.js" defer></script>
 </head>
 <body>
   <div class="site">
@@ -57,8 +58,20 @@
               <button class="play" id="nick-save" type="submit"><span aria-hidden="true">✦</span> Opslaan en starten</button>
             </form>
             <button class="play" id="play" type="button" hidden><span aria-hidden="true">▶</span> <span id="play-label">Start missie</span></button>
+            <button class="play duel-play" id="duel" type="button" hidden><span aria-hidden="true">⚔</span> Duel 1v1</button>
+            <div class="duel-panel" id="duel-panel" hidden>
+              <p class="duel-code-line">Code <strong id="duel-code">----</strong></p>
+              <p class="duel-link" id="duel-link"></p>
+              <p class="duel-status" id="duel-status">Verbinden…</p>
+              <p class="duel-hp" id="duel-hp"></p>
+              <div class="duel-actions">
+                <button type="button" class="play" id="duel-ready">Ik ben klaar</button>
+                <button type="button" class="outline" id="duel-copy">Kopieer link</button>
+                <button type="button" class="text-btn" id="duel-leave">Terug</button>
+              </div>
+            </div>
             <p class="touch-legend">Sleep je schip om te sturen en te vuren.</p>
-            <p class="board-hint">Tik rechtsboven op 🏆 voor de gedeelde ranglijst.</p>
+            <p class="board-hint">Tik rechtsboven op 🏆 voor de gedeelde ranglijst. Of daag iemand uit via Duel 1v1.</p>
             <button type="button" class="text-btn" id="nick-edit" hidden>Naam wijzigen</button>
           </div>
         </section>
